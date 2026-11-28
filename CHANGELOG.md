@@ -2,6 +2,20 @@
 
 ZEBU Slicer, par Luigi Laplace : fork d'OrcaSlicer 2.5.2, sous licence AGPL-3.0.
 
+## [0.3.5-beta] - 2026-11-28
+
+### Corrections
+- Un traitement ou un filament enregistré à partir d'un de ses propres profils (par exemple « Gyroïde
+  adaptatif » à partir de « Profil coutures alignées ») disparaissait au redémarrage : son parent,
+  importé d'OrcaSlicer, est rangé avec lui et n'était pas encore chargé. Les profils qui dépendent
+  d'un autre profil du même dossier sont maintenant chargés après lui. Les fichiers n'étaient pas
+  perdus : ils réapparaissent avec cette version.
+- Dessus courbes : une surface proche du plateau (disque fin, tête de soupape) restait plane alors que
+  l'analyse la montrait en vert. Elle reçoit maintenant moins de couches courbes, de façon que la
+  première couche reste entière, et l'analyse l'indique (« Imprimable en courbe (2 couches) », « Trop
+  près du plateau »).
+- README : comparaison d'une tête de soupape imprimée en PETG HS avec et sans dessus courbes.
+
 ## [0.3.0-beta] - 2026-11-27
 
 ### Dessus courbes (non planaire), expérimental
@@ -15,8 +29,6 @@ ZEBU Slicer, par Luigi Laplace : fork d'OrcaSlicer 2.5.2, sous licence AGPL-3.0.
 - Les couches planes s'arrêtent sous la surface ; les dernières couches (4 par défaut) suivent sa forme,
   la plus basse épousant les marches des couches planes (son débit suit son épaisseur).
 - Compatible avec « Hauteur précise du Z » et les hauteurs de couche variables.
-- Une surface proche du plateau (disque fin, tête de soupape) reçoit moins de couches courbes, de façon
-  que la première couche reste entière ; l'analyse l'indique (« Imprimable en courbe (2 couches) »).
 - Menu ZEBU → « Analyse des dessus courbes » (et clic droit sur un objet) : montre en vert les surfaces
   imprimables en courbe, en orange les autres. Quand une surface reste plane au tranchage, un
   avertissement en donne la raison.
@@ -25,13 +37,6 @@ ZEBU Slicer, par Luigi Laplace : fork d'OrcaSlicer 2.5.2, sous licence AGPL-3.0.
   (dôme de 40 mm) reste plane pour l'instant.
 - Pas encore disponible en mode vase, sur les imprimantes à tapis, avec le contournage Z, ni pour un
   objet imprimé avec plusieurs filaments.
-
-### Corrections
-- Un traitement ou un filament enregistré à partir d'un de ses propres profils (par exemple « Gyroïde
-  adaptatif » à partir de « Profil coutures alignées ») disparaissait au redémarrage : son parent,
-  importé d'OrcaSlicer, est rangé avec lui et n'était pas encore chargé. Les profils qui dépendent
-  d'un autre profil du même dossier sont maintenant chargés après lui. Les fichiers n'étaient pas
-  perdus : ils réapparaissent.
 
 ## [0.2.0-beta] - 2026-11-25
 

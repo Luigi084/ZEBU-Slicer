@@ -1,6 +1,6 @@
 <p align="center"><img src="resources/zebu/zebu_logo.png" width="260" alt="ZEBU Slicer"></p>
 
-# ZEBU Slicer — Beta 0.3.0
+# ZEBU Slicer — Beta 0.3.5
 
 Créé par **Luigi Laplace**. Slicer FDM, fork d'[OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) **v2.5.2**, distribué sous licence **AGPL-3.0**
 (voir `LICENSE.txt` ; le README d'origine d'OrcaSlicer est dans `docs/README_OrcaSlicer.md`).
@@ -41,6 +41,9 @@ Historique des versions : [CHANGELOG.md](CHANGELOG.md).
 <p align="center"><img src="docs/images/zebu_dessus_courbe.jpg" width="480" alt="Dôme de 30 mm imprimé avec les dessus courbes de ZEBU"><br>
 <em>Dôme de 30 mm (1,5 mm de flèche) imprimé en dessus courbe sur une G3D Pro 360 : les 4 dernières couches suivent la surface, sans marches.</em></p>
 
+<p align="center"><img src="docs/images/zebu_soupape_comparaison.jpg" width="560" alt="Tête de soupape en pente de 6° : dessus courbe ZEBU à gauche, tranchage planaire à droite"><br>
+<em>Tête de soupape en pente douce, en PETG HS : à gauche avec les dessus courbes de ZEBU, à droite en tranchage planaire classique (marches concentriques).</em></p>
+
 ## Compiler
 
 ### Windows (Visual Studio avec le composant clang-cl, CMake ≥ 4.3, NSIS 3, Git, Strawberry Perl)
@@ -50,14 +53,14 @@ build_win.bat -d -l -x                     :: dépendances (une seule fois, long
 build_win.bat -s -l -x --build-dir build   :: ZEBU Slicer (ajouter --cache ccache si ccache est installé)
 powershell -ExecutionPolicy Bypass -File packaging\windows\build_installer.ps1 -BuildDir build
 ```
-→ `build\ZEBU_Slicer_Windows_Installer_V0.3.0-beta_x64.exe` (+ `.sha256`)
+→ `build\ZEBU_Slicer_Windows_Installer_V0.3.5-beta_x64.exe` (+ `.sha256`)
 
 ### Linux (AppImage)
 ```bash
 ./build_linux.sh -u      # paquets système (sudo)
 ./build_linux.sh -dsi    # dépendances + ZEBU + AppImage
 ```
-→ `build/ZEBU_Slicer_Linux_V0.3.0-beta.AppImage`
+→ `build/ZEBU_Slicer_Linux_V0.3.5-beta.AppImage`
 
 Sur Fedora, le plus simple est le conteneur Ubuntu 24.04 fourni : `./build_linux.sh -g -dsi`.
 
@@ -69,7 +72,7 @@ tests/zebu/run_tests.sh /chemin/vers/OrcaSlicer/resources/profiles
 ## Publier une version (avec mise à jour automatique)
 1. Créez le dépôt GitHub, puis mettez son nom dans `version.inc` (`ZEBU_UPDATE_REPO "compte/ZEBU-Slicer"`), ou passez `-DZEBU_UPDATE_REPO=compte/ZEBU-Slicer` à CMake.
 2. Changez `ZEBU_VERSION` dans `version.inc`.
-3. Poussez un tag `v0.3.0-beta` : le workflow *ZEBU build* compile l'installeur Windows et l'AppImage, puis crée la release (pré-release si le tag contient un « - »). Les installations existantes la proposent au démarrage suivant.
+3. Poussez un tag `v0.3.5-beta` : le workflow *ZEBU build* compile l'installeur Windows et l'AppImage, puis crée la release (pré-release si le tag contient un « - »). Les installations existantes la proposent au démarrage suivant.
 
 ## Réglages (fichier `ZEBUSlicer.conf`, section `app`)
 `zebu_strict_presets`, `zebu_hide_system_presets`, `zebu_live_enabled`, `zebu_live_camera_interval_ms` (1000 par défaut), `zebu_check_updates`, `zebu_update_prerelease`.
