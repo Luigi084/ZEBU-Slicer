@@ -1003,6 +1003,10 @@ private:
         bool        save_compatible_printers { false };
         // Unreadable, so commit removes it and its .info file.
         bool        discard_file { false };
+        // ZEBU: its parent is not loaded yet; it may be another file of the same pass (a user preset saved from a
+        // user preset kept outside "base", like those the Orca import writes), so load_presets() tries it again
+        // once the pass is in.
+        bool        missing_parent { false };
         // The .info file read beside the preset, which commit logs.
         std::string info_file;
         // Both files as they were before the preset was read from them. Resolve runs

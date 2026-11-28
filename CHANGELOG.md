@@ -26,6 +26,13 @@ ZEBU Slicer, par Luigi Laplace : fork d'OrcaSlicer 2.5.2, sous licence AGPL-3.0.
 - Pas encore disponible en mode vase, sur les imprimantes à tapis, avec le contournage Z, ni pour un
   objet imprimé avec plusieurs filaments.
 
+### Corrections
+- Un traitement ou un filament enregistré à partir d'un de ses propres profils (par exemple « Gyroïde
+  adaptatif » à partir de « Profil coutures alignées ») disparaissait au redémarrage : son parent,
+  importé d'OrcaSlicer, est rangé avec lui et n'était pas encore chargé. Les profils qui dépendent
+  d'un autre profil du même dossier sont maintenant chargés après lui. Les fichiers n'étaient pas
+  perdus : ils réapparaissent.
+
 ## [0.2.0-beta] - 2026-11-25
 
 ### Vitesse

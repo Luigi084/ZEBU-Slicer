@@ -1951,6 +1951,7 @@ PresetCollection::UserPresetLoad PresetCollection::resolve_user_preset(
             auto inherits_config2 = dynamic_cast<ConfigOptionString *>(inherits_config);
             if ((inherits_config2 && !inherits_config2->value.empty())) {
                 out.errors.push_back((boost::format("can not find parent %1% for config %2%!") % inherits_config2->value % preset.file).str());
+                out.missing_parent = true;
                 return out;
             }
             // We support custom root preset now
@@ -2101,12 +2102,18 @@ void PresetCollection::load_presets(
         }
     }
 
+    // ZEBU: files whose parent is another file of this directory, loaded once their parents are.
+    std::vector<size_t> deferred;
     resolve_then_commit<CNumericLocalesSetter>(files.size(),
         [&](size_t i) {
             return this->resolve_user_preset(files[i].path, files[i].canonical_name, resolved_origin, substitution_rule,
                                              extruder_id_name, extruder_variant_name, key_set1, key_set2, read_only);
         },
         [&](size_t i, UserPresetLoad &&loaded) {
+            if (loaded.missing_parent) {
+                deferred.push_back(i);
+                return;
+            }
             // Resolve read the files without the lock, so another instance may have saved
             // over them since. A file that changed is resolved again under the lock before
             // commit removes or rewrites it, which also keeps its .json and .info from two
@@ -2138,11 +2145,45 @@ void PresetCollection::load_presets(
             }
         });
 
+    size_t loaded_count = presets_loaded.size();
     if (presets_loaded.size() > 0)
         m_presets.insert(m_presets.end(), std::make_move_iterator(presets_loaded.begin()), std::make_move_iterator(presets_loaded.end()));
     sort_presets();
+
+    // ZEBU: the presets whose parent is another preset of this directory, round after round (a parent may itself
+    // have been waiting), until a round loads none; then the rest are committed as they are (not installed, their
+    // error logged), as without this.
+    for (bool last_round = false; !deferred.empty();) {
+        std::vector<size_t> waiting;
+        std::deque<Preset>  round_loaded;
+        CNumericLocalesSetter locales_setter;
+        for (const size_t i : deferred) {
+            UserPresetLoad loaded = this->resolve_user_preset(files[i].path, files[i].canonical_name, resolved_origin, substitution_rule,
+                                                              extruder_id_name, extruder_variant_name, key_set1, key_set2, read_only);
+            if (loaded.missing_parent && !last_round) {
+                waiting.push_back(i);
+                continue;
+            }
+            try {
+                this->commit_user_preset(std::move(loaded), round_loaded, substitutions, preset_loaded_fn, read_only);
+            } catch (const std::runtime_error &err) {
+                errors_cummulative += err.what();
+                errors_cummulative += "\n";
+            }
+        }
+        loaded_count += round_loaded.size();
+        if (!round_loaded.empty()) {
+            m_presets.insert(m_presets.end(), std::make_move_iterator(round_loaded.begin()), std::make_move_iterator(round_loaded.end()));
+            sort_presets();
+        }
+        if (last_round)
+            break;
+        // No progress: one more round reports the rest.
+        last_round = waiting.size() == deferred.size();
+        deferred   = std::move(waiting);
+    }
     //BBS: add config related logs
-    BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": loaded %1% presets from %2%, type %3%")%presets_loaded.size() %dir %Preset::get_type_string(m_type);
+    BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << boost::format(": loaded %1% presets from %2%, type %3%")%loaded_count %dir %Preset::get_type_string(m_type);
     //this->select_preset(first_visible_idx());
     if (! errors_cummulative.empty())
         throw Slic3r::RuntimeError(errors_cummulative);
