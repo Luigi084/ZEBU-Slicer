@@ -127,13 +127,17 @@ public:
                                   "section \"Curved top surfaces (ZEBU)\".");
             // A hint from the printer's name; never chosen silently: a wrong model would be unsafe.
             const std::string name = boost::algorithm::to_lower_copy(bundle.printers.get_edited_preset().name);
+            // The K1 SE has another toolhead: no hint for it.
+            std::string hint;
+            if (name.find("k1") != std::string::npos && name.find("k1 se") == std::string::npos && name.find("k1se") == std::string::npos)
+                hint = "creality-k1";
             for (const auto &[word, id] : {std::make_pair("g3d", "g3d-pro-360-stealthburner-eddy"),
                                            std::make_pair("raise", "raise-k2plus-eva-sb"),
                                            std::make_pair("zortrax", "zortrax-m200k")})
-                if (name.find(word) != std::string::npos) {
-                    message += "\n" + wxString::Format(_L("For this printer, probably: %s"), id);
-                    break;
-                }
+                if (hint.empty() && name.find(word) != std::string::npos)
+                    hint = id;
+            if (!hint.empty())
+                message += "\n" + wxString::Format(_L("For this printer, probably: %s"), wxString::FromUTF8(hint));
             m_header->SetLabel(message);
             this->Layout();
             return;

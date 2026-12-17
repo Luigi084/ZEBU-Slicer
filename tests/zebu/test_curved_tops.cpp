@@ -160,14 +160,49 @@ int main(int argc, char **argv)
     assert(curved_layers_fitting(0.5, 0.25, 0.2, 4) == 1);
     assert(curved_layers_fitting(0.3, 0.25, 0.2, 4) == 0);
 
+    // 10. Transition steps: the curved layers covering a point, and where the planar layers stop under them.
+    assert(curved_layers_at(0.1, 1.5, 4) == 1 && curved_layers_at(1.5, 1.5, 4) == 2 && curved_layers_at(4.4, 1.5, 4) == 3 &&
+           curved_layers_at(50., 1.5, 4) == 4);
+    // Under all 4 curved layers: up to half a layer above their bottom; under fewer: not above it.
+    assert(planar_layer_kept(10., 9.3, 4, 4, 0.2) && !planar_layer_kept(10., 9.4, 4, 4, 0.2));
+    assert(planar_layer_kept(10., 9.6, 2, 4, 0.2) && !planar_layer_kept(10., 9.7, 2, 4, 0.2));
+
+    // 11. A dome cut by a groove 1.5 mm wide and 1 mm deep (an engraved top): the two halves are printed together, the
+    // groove's floor stays flat (its walls are higher than it).
+    {
+        auto engraved = [&dome30](double x, double y) { return dome30(x, y) - (std::abs(y) < 0.75 ? 1. : 0.); };
+        auto halves   = analyze_curved_tops(height_box(30, 30, 120, engraved), g3d, params);
+        report("dome 30 mm with a groove", halves);
+        int printable = 0, group = -2;
+        for (const auto &p : halves)
+            if (p.area > 300.) {
+                assert(p.printable && p.group >= 0 && (group == -2 || p.group == group));
+                group = p.group;
+                ++printable;
+            } else
+                assert(!p.printable && p.group == -1);
+        assert(printable == 2);
+    }
+
+    // 12. A rib 1 mm high right beside a gentle ramp: still not printable (the slope allowance is for the surface).
+    {
+        auto ribbed = [](double x, double) { return 10. + std::tan(5. * M_PI / 180.) * (x + 15.) + (x > 10. && x < 11. ? 1. : 0.); };
+        auto with_rib = analyze_curved_tops(height_box(30, 30, 120, ribbed), g3d, params);
+        report("ramp 5 deg with a 1 mm rib", with_rib);
+        for (const auto &p : with_rib)
+            assert(!p.printable || p.area < 40.);
+    }
+
     // The other heads load, and the 30 mm dome against each.
-    for (const char *id : {"raise-k2plus-eva-sb", "zortrax-m200k"}) {
+    for (const char *id : {"creality-k1", "raise-k2plus-eva-sb", "zortrax-m200k"}) {
         HeadUnderside other;
         if (!other.load(dir + "/" + id + ".json", &err)) {
             std::printf("load %s: %s\n", id, err.c_str());
             return 1;
         }
         assert(other.height(0, 0) < 0.05);
+        // The nozzle's cone is in the file (no hole between the tip and the heater block).
+        assert(other.height(1.0, 0.) < 2. && other.height(0., -1.5) < 3.);
         report((std::string("dome 30 mm on ") + other.name()).c_str(), analyze_curved_tops(height_box(30, 30, 60, [](double x, double y) {
             return 10. + std::sqrt(150. * 150. - x * x - y * y) - std::sqrt(150. * 150. - 2 * 15. * 15.); }), other, params));
     }

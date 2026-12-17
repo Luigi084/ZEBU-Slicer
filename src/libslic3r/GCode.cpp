@@ -9156,10 +9156,10 @@ unsigned int GCode::zebu_curved_tops_extruder(const Layer &layer, const LayerToo
 
 double GCode::zebu_curved_flow_ratio(const ExtrusionPath &path, const Point3 &point) const
 {
-    // Only the lowest curved layer varies: it fills the steps of the planar layers under it.
-    if (path.zebu_curved != 2 || m_layer == nullptr || m_layer->object() == nullptr || path.height <= 0.f)
+    // Only the lowest curved layer of a point varies: it fills the steps of the planar layers under it.
+    if (path.zebu_curved < 2 || m_layer == nullptr || m_layer->object() == nullptr || path.height <= 0.f)
         return 1.;
-    const double base = m_layer->object()->zebu_curved_top_base(point.to_point());
+    const double base = m_layer->object()->zebu_curved_top_base(point.to_point(), int(path.zebu_curved) - 1);
     if (std::isnan(base))
         return 1.;
     const double z = m_layer->print_z + unscale<double>(point.z());
@@ -9179,6 +9179,9 @@ std::string GCode::zebu_extrude_curved_tops(const Layer &layer)
     bool on_surface = false;
     for (const ExtrusionEntity *block_entity : layer.zebu_curved_tops.entities) {
         const auto *block = static_cast<const ExtrusionEntityCollection*>(block_entity);
+        // A block is one curved layer of one surface: from another one (another surface, or another depth beside steps
+        // that may be higher), go over the print.
+        on_surface = false;
         for (const ExtrusionEntity *entity : block->entities) {
             const auto   &path  = *static_cast<const ExtrusionPath*>(entity);
             const Point3 &first = path.first_point3();

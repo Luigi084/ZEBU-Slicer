@@ -185,8 +185,9 @@ public:
     float height;
     double smooth_speed = 0;
     bool z_contoured = false;
-    // ZEBU curved top surface (z_contoured too): 1 = a curved layer of constant thickness, 2 = the lowest one, whose
-    // thickness follows the planar layers under it (PrintObject::zebu_curved_top_base()).
+    // ZEBU curved top surface (z_contoured too): 1 = on the curved layer below, of constant thickness; n + 1 = the lowest
+    // of the n curved layers covering these points, whose thickness follows the planar layers under it
+    // (PrintObject::zebu_curved_top_base()).
     unsigned char zebu_curved = 0;
 
     ExtrusionPath() : mm3_per_mm(-1), width(-1), height(-1), m_role(erNone), m_no_extrusion(false) {}

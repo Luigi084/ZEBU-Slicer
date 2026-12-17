@@ -2844,7 +2844,7 @@ void PrintConfigDef::init_fff_params()
                      "that curved top surfaces can be printed without the toolhead touching the print. "
                      "Empty: curved top surfaces are not available on this printer.");
     def->gui_type = ConfigOptionDef::GUIType::select_open;
-    def->enum_values = {"", "g3d-pro-360-stealthburner-eddy", "raise-k2plus-eva-sb", "zortrax-m200k"};
+    def->enum_values = {"", "creality-k1", "g3d-pro-360-stealthburner-eddy", "raise-k2plus-eva-sb", "zortrax-m200k"};
     def->mode = comAdvanced;
     def->cli = ConfigOptionDef::nocli;
     def->set_default_value(new ConfigOptionString(""));

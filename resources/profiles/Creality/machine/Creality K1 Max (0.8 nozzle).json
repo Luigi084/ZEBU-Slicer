@@ -6,6 +6,7 @@
 	"setting_id": "jeSiHKAisMVAWrTq",
 	"instantiation": "true",
 	"printer_model": "Creality K1 Max",
+	"zebu_head_model": "creality-k1",
 	"gcode_flavor": "klipper",
 	"default_print_profile": "0.40mm Standard @Creality K1Max (0.8 nozzle)",
 	"nozzle_diameter": [

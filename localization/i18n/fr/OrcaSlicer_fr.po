@@ -38370,3 +38370,7 @@ msgstr "Trop près du plateau"
 
 msgid "Printable curved (%d layers)"
 msgstr "Imprimable en courbe (%d couches)"
+
+# AI Translated
+msgid "%1% next to a surface printed flat, with which they had to be printed"
+msgstr "%1% à côté d'une surface restée plane, avec laquelle elles devaient être imprimées"

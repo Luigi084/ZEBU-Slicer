@@ -14,6 +14,27 @@ ZEBU Slicer, par Luigi Laplace : fork d'OrcaSlicer 2.5.2, sous licence AGPL-3.0.
 - Corrigé dans ces profils : le traitement par défaut des K1C (buses 0,4, 0,6 et 0,8 mm) et de la K1 SE
   (0,4 mm), qui désignait un traitement inexistant.
 - README : WebKitGTK nécessaire à l'AppImage Linux (`webkit2gtk4.1` sous Fedora).
+- Modèle de tête d'origine pour les dessus courbes (`creality-k1`), réglé dans les profils K1 et
+  K1 Max (avec ou sans CFS). La K1C et la K1 SE n'en ont pas : leur tête n'a pas été vérifiée.
+
+### Dessus courbes : gravures et transition en gradins
+- Transition avec les couches planes : seule la couche courbe du dessus va jusqu'au bord de la
+  surface ; chaque couche en dessous s'arrête un gradin plus à l'intérieur (1,4 à 2 mm selon le cône
+  de la buse). À côté d'elle, les couches planes montent jusqu'à sa hauteur : la buse ne longe jamais
+  une couche plane plus haute qu'elle. C'est ce qui bloquait le bas des surfaces dont le bord est en
+  pleine pente (sommet d'une boule).
+- Dessus gravés : les morceaux d'une surface coupée par des gravures sont imprimés ensemble, la
+  couche courbe la plus basse de tous, puis la suivante, etc., et l'analyse les vérifie ensemble. Un
+  morceau qui ne passe pas (fond de gravure entre deux murs) reste plan, et les autres sont vérifiés
+  sans lui.
+- Les facettes qui ne se touchent que par un coin, au bord d'une surface facettée proche de la pente
+  maximale, font partie de la même surface ; les morceaux de moins de 1 mm² restent plans.
+- Près de la buse, l'analyse accepte une demi-couche de matière au-dessus de la pointe (les couches
+  planes voisines forment de toute façon des marches de cette taille), et la surface de l'objet qui
+  monte moins vite que la pente maximale, comme la surface imprimée elle-même. Un mur reste refusé.
+- Test de référence : pommeau de levier de vitesse gravé (sphère de 48 mm). Tout le sommet passe en
+  courbe sur les quatre têtes, les fonds de gravure restent plans. Avant : 78 morceaux, aucun
+  imprimable.
 
 ## [0.3.5-beta] - 2026-11-28
 

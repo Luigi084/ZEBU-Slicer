@@ -384,9 +384,9 @@ public:
     const PrintInstances&        instances() const      { return m_instances; }
     // ZEBU: the top surfaces printed curved (empty unless the "zebu_curved_tops" option is on).
     const std::vector<Zebu::CurvedTopPlan> &zebu_curved_tops() const { return m_zebu_curved_tops; }
-    // Top (print_z) of the planar layers kept under the point of a surface printed curved, NaN elsewhere: the lowest
-    // curved layer is that much thicker.
-    double                       zebu_curved_top_base(const Point &pt) const;
+    // Top (print_z) of the planar layers kept under the point of a surface printed curved, where `layers_here` curved
+    // layers cover it; NaN elsewhere. The lowest curved layer there is that much thicker.
+    double                       zebu_curved_top_base(const Point &pt, int layers_here) const;
 
     // Orca: Bounding box of each connected body, indexed by Layer::lslices_separated_component_ids.
     const std::vector<BoundingBox>& separated_body_bboxes() const { return m_separated_body_bboxes; }

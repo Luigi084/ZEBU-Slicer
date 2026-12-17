@@ -6,6 +6,7 @@
 	"setting_id": "AnvSIapWvZ2Jpc3T",
 	"instantiation": "true",
 	"printer_model": "Creality K1_CFS-C",
+	"zebu_head_model": "creality-k1",
 	"auxiliary_fan": "1",
 	"bbl_use_printhost": "0",
 	"bed_exclude_area": "0x0",

@@ -119,7 +119,7 @@ Polyline3 lift_onto(const Points &points, const HeightField &surface, double off
 
 } // namespace
 
-double PrintObject::zebu_curved_top_base(const Point &pt) const
+double PrintObject::zebu_curved_top_base(const Point &pt, int layers_here) const
 {
     const double x = unscale<double>(pt.x()), y = unscale<double>(pt.y());
     for (const CurvedTopPlan &plan : m_zebu_curved_tops) {
@@ -129,7 +129,7 @@ double PrintObject::zebu_curved_top_base(const Point &pt) const
         // The highest planar layer kept under the point (the same rule as zebu_plan_curved_tops()).
         double base = std::numeric_limits<double>::quiet_NaN();
         for (const Layer *layer : m_layers) {
-            if (!plan.planar_keeps(s, layer->print_z))
+            if (!plan.planar_keeps(s, layer->print_z, layers_here))
                 break;
             base = layer->print_z;
         }
@@ -213,16 +213,41 @@ void PrintObject::zebu_plan_curved_tops()
                 printable[p] &= here[p].printable;
     }
 
-    int skipped_head = 0, skipped_layers = 0, skipped_thin = 0, fewer_layers = 0;
+    // A surface printed with others (its group) was checked with them: if one of them cannot be printed curved, none is.
+    // With several placements, every one must agree.
+    std::vector<int> group(patches.size(), -1);
+    for (size_t p = 0; p < patches.size(); ++p)
+        group[p] = printable[p] ? patches[p].group : -1;
+    auto drop_group = [&](int g) {
+        if (g >= 0)
+            for (size_t q = 0; q < patches.size(); ++q)
+                if (group[q] == g) {
+                    printable[q] = 0;
+                    group[q]     = -1;
+                }
+    };
+    for (size_t p = 0; p < patches.size(); ++p)
+        if (!printable[p] && patches[p].group >= 0)
+            drop_group(patches[p].group);
+
+    int skipped_head = 0, skipped_layers = 0, skipped_thin = 0, skipped_group = 0, fewer_layers = 0;
+    std::vector<CurvedTopPlan> plans;
+    std::vector<int>           failed_groups;
     for (size_t p = 0; p < patches.size(); ++p) {
         const Zebu::CurvedTopPatch &patch = patches[p];
         if (!printable[p]) {
             ++skipped_head;
             continue;
         }
+        auto fail = [&](int &counter) {
+            ++counter;
+            failed_groups.push_back(group[p]);
+        };
         CurvedTopPlan plan;
         plan.layers       = N;
         plan.layer_height = lh;
+        plan.step_width   = patch.step_width;
+        plan.group        = group[p];
         plan.z_min        = patch.z_min;
         plan.z_max        = patch.z_max;
         plan.surface      = Zebu::rasterize_facets(mesh, patch.facets, 0.1, 3);
@@ -241,10 +266,10 @@ void PrintObject::zebu_plan_curved_tops()
             }
             plan.footprint = union_ex(triangles);
         }
-        // The layer printing the curved layers: the one holding the top of the surface (the analysis chose it).
+        // The layer printing the curved layers: the one holding the top of the group's surfaces (the analysis chose it).
         auto host = std::lower_bound(params.layer_tops.begin(), params.layer_tops.end(), patch.print_z - 1e-6);
         if (host == params.layer_tops.end() || plan.footprint.empty() || plan.surface.empty()) {
-            ++skipped_layers;
+            fail(skipped_layers);
             continue;
         }
         plan.host_layer = size_t(host - params.layer_tops.begin());
@@ -262,11 +287,18 @@ void PrintObject::zebu_plan_curved_tops()
                 s_min = std::min(s_min, z);
         plan.layers = Zebu::curved_layers_fitting(s_min, m_layers.front()->print_z, lh, N);
         if (plan.layers == 0) {
-            ++skipped_layers;
+            fail(skipped_layers);
             continue;
         }
         if (plan.layers < N)
             ++fewer_layers;
+        // Each curved layer below the top one stops a step farther inside.
+        for (int depth = 0; depth < plan.layers; ++depth) {
+            ExPolygons area = depth == 0 ? plan.footprint : offset_ex(plan.footprint, -float(scale_(depth * plan.step_width)));
+            if (area.empty())
+                break;
+            plan.depth_footprints.emplace_back(std::move(area));
+        }
         // The planar layers it touches: from one layer below the lowest curved layer up to the host layer. Their
         // heights may vary ("precise Z height", variable layer height): the lowest curved layer fills the step left by
         // the last one, so they stay below 1.5 layer heights (it is then at most twice as thick as the others).
@@ -276,7 +308,7 @@ void PrintObject::zebu_plan_curved_tops()
             if (m_layers[l]->print_z > bottom && m_layers[l]->height > 1.5 * lh + 1e-6)
                 ok = false;
         if (!ok) {
-            ++skipped_layers;
+            fail(skipped_layers);
             continue;
         }
         // The object must be solid under the surface down there: where a layer lies wholly below the surface, its
@@ -298,21 +330,47 @@ void PrintObject::zebu_plan_curved_tops()
                 ok = false;
         }
         if (!ok) {
-            ++skipped_thin;
+            fail(skipped_thin);
             continue;
         }
+        plans.emplace_back(std::move(plan));
+    }
+    // A group missing one of its surfaces is printed flat: its others were checked with that one curved.
+    for (const int g : failed_groups) {
+        if (g < 0)
+            continue;
+        for (auto it = plans.begin(); it != plans.end();) {
+            if (it->group == g) {
+                it = plans.erase(it);
+                ++skipped_group;
+            } else
+                ++it;
+        }
+    }
 
-        // Cut the curved layers' room out of the planar layers: under the surface, above the planar layers' end.
+    // Cut the curved layers' room out of the planar layers: under the surface, above the planar layers' end (which
+    // depends on how many curved layers cover the point).
+    for (CurvedTopPlan &plan : plans) {
+        float s_min = std::numeric_limits<float>::max();
+        for (const float z : plan.surface.z)
+            if (!std::isnan(z))
+                s_min = std::min(s_min, z);
+        const double bottom = s_min - (plan.layers + 1) * lh;
         for (size_t l = 1; l <= plan.host_layer; ++l) {
             Layer       &layer = *m_layers[l];
             const double top   = layer.print_z;
             if (layer.print_z <= bottom)
                 continue;
-            const ExPolygons cut = intersection_ex(plan.footprint, field_mask(plan.surface, [&plan, top](double s) {
-                                                       return !plan.planar_keeps(s, top) && top <= s + plan.layer_height + 1e-6;
-                                                   }));
+            ExPolygons cut;
+            for (size_t d = 0; d < plan.depth_footprints.size(); ++d) {
+                const int n = int(d) + 1; // where the curved layers down to this one cover the point
+                append(cut, intersection_ex(plan.depth_footprints[d], field_mask(plan.surface, [&plan, top, n](double s) {
+                                                return !plan.planar_keeps(s, top, n) && top <= s + plan.layer_height + 1e-6;
+                                            })));
+            }
             if (cut.empty())
                 continue;
+            cut = union_ex(cut);
             for (LayerRegion *layerm : layer.regions())
                 if (!layerm->slices.empty())
                     layerm->slices.set(diff_ex(layerm->slices.surfaces, cut), stInternal);
@@ -320,7 +378,7 @@ void PrintObject::zebu_plan_curved_tops()
         }
         m_zebu_curved_tops.emplace_back(std::move(plan));
     }
-    const int skipped = skipped_head + skipped_layers + skipped_thin;
+    const int skipped = skipped_head + skipped_layers + skipped_thin + skipped_group;
     if (skipped > 0) {
         // Why, surface by surface.
         std::string why;
@@ -331,6 +389,7 @@ void PrintObject::zebu_plan_curved_tops()
         reason(skipped_head, L("%1% where the toolhead could touch the print"));
         reason(skipped_layers, L("%1% too close to the bed or over layers thicker than 1.5 layer heights"));
         reason(skipped_thin, L("%1% where the object is too thin under the surface"));
+        reason(skipped_group, L("%1% next to a surface printed flat, with which they had to be printed"));
         warn((boost::format(L("Curved top surfaces (ZEBU): %1% surface(s) printed curved, %2% printed flat (%3%).")) %
               m_zebu_curved_tops.size() % skipped % why).str());
     }
@@ -338,7 +397,7 @@ void PrintObject::zebu_plan_curved_tops()
         warn((boost::format(L("Curved top surfaces (ZEBU): %1% surface(s) printed with fewer curved layers than set, "
                               "their lowest point being close to the bed.")) % fewer_layers).str());
     BOOST_LOG_TRIVIAL(info) << "ZEBU curved tops: " << m_zebu_curved_tops.size() << " surface(s) printed curved, flat: "
-                            << skipped_head << " toolhead, " << skipped_layers << " layers, " << skipped_thin << " thin, object "
+                            << skipped_head << " toolhead, " << skipped_layers << " layers, " << skipped_thin << " thin, " << skipped_group << " group, object "
                             << m_model_object->name;
 }
 
@@ -352,7 +411,22 @@ void PrintObject::zebu_make_curved_tops()
     if (m_zebu_curved_tops.empty())
         return;
     const unsigned int filament = single_filament(*this);
+
+    // What each surface is printed with.
+    struct Context
+    {
+        const CurvedTopPlan *plan { nullptr };
+        const LayerRegion   *layerm { nullptr };
+        Flow                 ext, per, solid, top;
+        int                  walls { 1 };
+        std::vector<double>  wall_offsets; // the walls' centre lines from the outline
+        double               infill_edge { 0. }, seam_gap { 0. };
+        Point                last;         // where the previous path of this surface ended
+    };
+    std::vector<Context> contexts;
     for (const CurvedTopPlan &plan : m_zebu_curved_tops) {
+        if (plan.depth_footprints.empty())
+            continue;
         Layer &host = *m_layers[plan.host_layer];
         // The region printing most of the planar layer under the curved ones.
         const double base_z = plan.z_min - plan.layers * plan.layer_height;
@@ -374,96 +448,164 @@ void PrintObject::zebu_make_curved_tops()
         }
         if (layerm == nullptr)
             continue;
+        Context c;
+        c.plan   = &plan;
+        c.layerm = layerm;
         const PrintRegionConfig &config = layerm->region().config();
         const double             lh     = plan.layer_height;
-        const Flow               ext    = layerm->flow(frExternalPerimeter, lh);
-        const Flow               per    = layerm->flow(frPerimeter, lh);
-        const Flow               solid  = layerm->flow(frSolidInfill, lh);
-        const Flow               top    = layerm->flow(frTopSolidInfill, lh);
-        const int                walls  = std::max(1, config.wall_loops.value);
-        // Offsets of the walls' centre lines from the outline, then of the infill's edge.
-        std::vector<double> wall_offsets{0.5 * ext.width()};
-        for (int w = 1; w < walls; ++w)
-            wall_offsets.push_back(wall_offsets.back() + (w == 1 ? 0.5 * (ext.spacing() + per.spacing()) : per.spacing()));
-        const double infill_edge = wall_offsets.back() + 0.5 * (walls == 1 ? ext.spacing() : per.spacing()) -
-                                   0.01 * config.top_bottom_infill_wall_overlap.value * solid.spacing();
-        const double seam_gap    = 0.15 * ext.width();
+        c.ext   = layerm->flow(frExternalPerimeter, lh);
+        c.per   = layerm->flow(frPerimeter, lh);
+        c.solid = layerm->flow(frSolidInfill, lh);
+        c.top   = layerm->flow(frTopSolidInfill, lh);
+        c.walls = std::max(1, config.wall_loops.value);
+        c.wall_offsets.push_back(0.5 * c.ext.width());
+        for (int w = 1; w < c.walls; ++w)
+            c.wall_offsets.push_back(c.wall_offsets.back() + (w == 1 ? 0.5 * (c.ext.spacing() + c.per.spacing()) : c.per.spacing()));
+        c.infill_edge = c.wall_offsets.back() + 0.5 * (c.walls == 1 ? c.ext.spacing() : c.per.spacing()) -
+                        0.01 * config.top_bottom_infill_wall_overlap.value * c.solid.spacing();
+        c.seam_gap    = 0.15 * c.ext.width();
+        c.last        = plan.footprint.front().contour.points.front();
+        contexts.push_back(std::move(c));
+    }
 
-        Point last = plan.footprint.front().contour.points.front();
-        for (int k = 0; k < plan.layers; ++k) {
-            const double offset = -(plan.layers - 1 - k) * lh; // below the surface
-            const bool   is_top = k + 1 == plan.layers;
-            auto        *block  = new ExtrusionEntityCollection();
-            block->no_sort      = true;
-            auto add_path = [&](const Points &points, ExtrusionRole role, const Flow &flow) {
-                if (points.size() < 2)
-                    return;
-                ExtrusionPath path(role, flow.mm3_per_mm(), float(flow.width()), float(flow.height()));
-                path.polyline    = lift_onto(points, plan.surface, offset, host.print_z, 0.4);
-                path.z_contoured = true;
-                path.zebu_curved = k == 0 ? 2 : 1;
-                if (path.polyline.points.size() >= 2) {
-                    last = path.polyline.points.back().to_point();
-                    block->entities.push_back(new ExtrusionPath(std::move(path)));
-                }
-            };
-            // Walls, inner ones first, each loop starting near the end of the previous move.
-            for (int w = walls - 1; w >= 0; --w)
-                for (const ExPolygon &e : offset_ex(plan.footprint, -float(scale_(wall_offsets[w])))) {
-                    std::vector<const Polygon *> loops{&e.contour};
-                    for (const Polygon &hole : e.holes)
-                        loops.push_back(&hole);
-                    for (const Polygon *loop : loops) {
-                        if (loop->points.size() < 3)
-                            continue;
-                        size_t start = 0;
-                        double dist  = std::numeric_limits<double>::max();
-                        for (size_t i = 0; i < loop->points.size(); ++i)
-                            if (const double d = (loop->points[i] - last).cast<double>().squaredNorm(); d < dist) {
-                                dist  = d;
-                                start = i;
-                            }
-                        Polyline closed;
-                        for (size_t i = 0; i <= loop->points.size(); ++i)
-                            closed.points.push_back(loop->points[(start + i) % loop->points.size()]);
-                        closed.clip_end(scale_(seam_gap));
-                        add_path(closed.points, w == 0 ? erExternalPerimeter : erPerimeter, w == 0 ? ext : per);
-                    }
-                }
-            // Solid infill, the top one monotonic, crossing the one below.
-            const Flow                   &fill_flow = is_top ? top : solid;
-            const ExPolygons              area      = offset_ex(plan.footprint, -float(scale_(infill_edge)));
-            std::unique_ptr<Fill>         fill(Fill::new_from_type(ipRectilinear));
-            fill->set_bounding_box(this->bounding_box());
-            fill->layer_id    = host.id() + size_t(k);
-            fill->z           = host.print_z;
-            fill->spacing     = fill_flow.spacing();
-            fill->overlap     = 0.;
-            fill->angle       = float(Geometry::deg2rad(k % 2 == 0 ? 45. : 135.));
-            fill->fixed_angle = true;
-            fill->link_max_length = coord_t(scale_(3. * fill->spacing));
-            FillParams params;
-            params.density   = 1.f;
-            params.monotonic = is_top;
-            params.flow      = fill_flow;
-            params.extrusion_role = is_top ? erTopSolidInfill : erSolidInfill;
-            for (const ExPolygon &e : area) {
-                Surface   surface(is_top ? stTop : stInternalSolid, e);
-                Polylines lines;
-                try {
-                    lines = fill->fill_surface(&surface, params);
-                } catch (InfillFailedException &) {
-                }
-                for (const Polyline &line : lines)
-                    add_path(line.points, is_top ? erTopSolidInfill : erSolidInfill, fill_flow);
+    // One curved layer of one surface, `depth` layers below it.
+    auto make_layer = [this](Context &c, int depth, Layer &host) {
+        const CurvedTopPlan &plan   = *c.plan;
+        const double         lh     = plan.layer_height;
+        const double         offset = -depth * lh; // below the surface
+        const bool           is_top = depth == 0;
+        const int            k      = plan.layers - 1 - depth; // counted from the lowest one
+        const ExPolygons    &area   = plan.depth_footprints[size_t(depth)];
+        // Where the layer below is printed too: this one lies on it. Elsewhere it is the lowest curved layer there, on
+        // the planar layers, and its flow follows its thickness (GCode::zebu_curved_flow_ratio()).
+        const ExPolygons *deeper = size_t(depth + 1) < plan.depth_footprints.size() ? &plan.depth_footprints[size_t(depth + 1)] : nullptr;
+        auto on_deeper = [deeper](const Point &pt) {
+            if (deeper == nullptr)
+                return false;
+            for (const ExPolygon &e : *deeper)
+                if (e.contains(pt, true))
+                    return true;
+            return false;
+        };
+        auto *block    = new ExtrusionEntityCollection();
+        block->no_sort = true;
+        auto add_piece = [&](const Points &points, ExtrusionRole role, const Flow &flow, bool lowest) {
+            if (points.size() < 2)
+                return;
+            ExtrusionPath path(role, flow.mm3_per_mm(), float(flow.width()), float(flow.height()));
+            path.polyline    = lift_onto(points, plan.surface, offset, host.print_z, 0.4);
+            path.z_contoured = true;
+            // 1: on the curved layer below; n + 1: the lowest of the n curved layers covering these points.
+            path.zebu_curved = lowest ? (unsigned char)(depth + 2) : 1;
+            if (path.polyline.points.size() >= 2) {
+                c.last = path.polyline.points.back().to_point();
+                block->entities.push_back(new ExtrusionPath(std::move(path)));
             }
-            if (block->entities.empty())
-                delete block;
-            else
-                host.zebu_curved_tops.entities.push_back(block);
+        };
+        // A path cut where it passes from the layer below to the planar layers and back (each piece keeps its ends).
+        auto add_path = [&](const Points &points, ExtrusionRole role, const Flow &flow) {
+            if (points.size() < 2)
+                return;
+            Points dense;
+            for (size_t i = 0; i + 1 < points.size(); ++i) {
+                const Vec2d  a = points[i].cast<double>(), b = points[i + 1].cast<double>();
+                const int    n = std::max(1, int(std::ceil((b - a).norm() / scaled<double>(0.4))));
+                for (int j = 0; j < n; ++j)
+                    dense.push_back((a + (b - a) * (double(j) / n)).cast<coord_t>());
+            }
+            dense.push_back(points.back());
+            Points piece{dense.front()};
+            bool   lowest = !on_deeper(dense.front());
+            for (size_t i = 1; i < dense.size(); ++i) {
+                const bool here = !on_deeper(dense[i]);
+                piece.push_back(dense[i]);
+                if (here != lowest && i + 1 < dense.size()) {
+                    add_piece(piece, role, flow, lowest);
+                    piece  = Points{dense[i]};
+                    lowest = here;
+                }
+            }
+            add_piece(piece, role, flow, lowest);
+        };
+        // Walls, inner ones first, each loop starting near the end of the previous move.
+        for (int w = c.walls - 1; w >= 0; --w)
+            for (const ExPolygon &e : offset_ex(area, -float(scale_(c.wall_offsets[w])))) {
+                std::vector<const Polygon *> loops{&e.contour};
+                for (const Polygon &hole : e.holes)
+                    loops.push_back(&hole);
+                for (const Polygon *loop : loops) {
+                    if (loop->points.size() < 3)
+                        continue;
+                    size_t start = 0;
+                    double dist  = std::numeric_limits<double>::max();
+                    for (size_t i = 0; i < loop->points.size(); ++i)
+                        if (const double d = (loop->points[i] - c.last).cast<double>().squaredNorm(); d < dist) {
+                            dist  = d;
+                            start = i;
+                        }
+                    Polyline closed;
+                    for (size_t i = 0; i <= loop->points.size(); ++i)
+                        closed.points.push_back(loop->points[(start + i) % loop->points.size()]);
+                    closed.clip_end(scale_(c.seam_gap));
+                    add_path(closed.points, w == 0 ? erExternalPerimeter : erPerimeter, w == 0 ? c.ext : c.per);
+                }
+            }
+        // Solid infill, the top one monotonic, crossing the one below.
+        const Flow           &fill_flow = is_top ? c.top : c.solid;
+        std::unique_ptr<Fill> fill(Fill::new_from_type(ipRectilinear));
+        fill->set_bounding_box(this->bounding_box());
+        fill->layer_id        = host.id() + size_t(k);
+        fill->z               = host.print_z;
+        fill->spacing         = fill_flow.spacing();
+        fill->overlap         = 0.;
+        fill->angle           = float(Geometry::deg2rad(k % 2 == 0 ? 45. : 135.));
+        fill->fixed_angle     = true;
+        fill->link_max_length = coord_t(scale_(3. * fill->spacing));
+        FillParams params;
+        params.density        = 1.f;
+        params.monotonic      = is_top;
+        params.flow           = fill_flow;
+        params.extrusion_role = is_top ? erTopSolidInfill : erSolidInfill;
+        for (const ExPolygon &e : offset_ex(area, -float(scale_(c.infill_edge)))) {
+            Surface   surface(is_top ? stTop : stInternalSolid, e);
+            Polylines lines;
+            try {
+                lines = fill->fill_surface(&surface, params);
+            } catch (InfillFailedException &) {
+            }
+            for (const Polyline &line : lines)
+                add_path(line.points, is_top ? erTopSolidInfill : erSolidInfill, fill_flow);
         }
-        host.zebu_curved_region   = &layerm->region();
-        host.zebu_curved_filament = filament;
+        if (block->entities.empty())
+            delete block;
+        else
+            host.zebu_curved_tops.entities.push_back(block);
+    };
+
+    // Group by group: the deepest curved layer of all its surfaces, then the next one up.
+    std::vector<char> done(contexts.size(), 0);
+    for (size_t first = 0; first < contexts.size(); ++first) {
+        if (done[first])
+            continue;
+        std::vector<size_t> members;
+        for (size_t i = first; i < contexts.size(); ++i)
+            if (!done[i] && contexts[i].plan->group == contexts[first].plan->group &&
+                contexts[i].plan->host_layer == contexts[first].plan->host_layer) {
+                members.push_back(i);
+                done[i] = 1;
+            }
+        Layer &host  = *m_layers[contexts[first].plan->host_layer];
+        int    depth = 0;
+        for (size_t m : members)
+            depth = std::max(depth, int(contexts[m].plan->depth_footprints.size()));
+        while (--depth >= 0)
+            for (size_t m : members)
+                if (depth < int(contexts[m].plan->depth_footprints.size()))
+                    make_layer(contexts[m], depth, host);
+        for (size_t m : members) {
+            host.zebu_curved_region   = &contexts[m].layerm->region();
+            host.zebu_curved_filament = filament;
+        }
     }
 }
 
