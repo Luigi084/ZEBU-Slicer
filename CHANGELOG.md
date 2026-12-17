@@ -2,7 +2,7 @@
 
 ZEBU Slicer, par Luigi Laplace : fork d'OrcaSlicer 2.5.2, sous licence AGPL-3.0.
 
-## [Non publié]
+## [0.4.0-beta] - 2026-12-17
 
 ### Creality K1 et CFS
 - Profils de la gamme Creality K1 livrés comme modèles : K1, K1C, K1 Max et K1 SE (les versions 2025
