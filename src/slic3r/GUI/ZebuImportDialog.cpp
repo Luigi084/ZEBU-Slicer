@@ -409,8 +409,9 @@ ZebuWelcomeDialog::ZebuWelcomeDialog(wxWindow *parent)
     top->Add(lang_row, 0, wxLEFT | wxRIGHT | wxEXPAND, 20);
 
     auto *text = new wxStaticText(this, wxID_ANY,
-        _L("ZEBU Slicer ships without vendor profiles: your printers, filaments and processes are your own, and each "
-           "filament or process belongs to one printer. Start by importing them from OrcaSlicer, or create a printer."));
+        _L("ZEBU Slicer ships with no vendor profiles but those of the Creality K1 series: your printers, filaments and "
+           "processes are your own, and each filament or process belongs to one printer. Start by importing them from "
+           "OrcaSlicer, or create a printer (from scratch, or from a Creality K1, with or without CFS)."));
     text->Wrap(460);
     top->Add(text, 0, wxALL, 20);
 

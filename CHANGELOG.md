@@ -2,6 +2,19 @@
 
 ZEBU Slicer, par Luigi Laplace : fork d'OrcaSlicer 2.5.2, sous licence AGPL-3.0.
 
+## [Non publié]
+
+### Creality K1 et CFS
+- Profils de la gamme Creality K1 livrés comme modèles : K1, K1C, K1 Max et K1 SE (les versions 2025
+  utilisent les mêmes), chacun aussi en variante **CFS-C** pour l'impression multicouleur avec le CFS.
+  « Créer une imprimante » → *Creality* → le modèle, puis ses traitements et filaments : ce sont alors
+  vos profils, rattachés à cette imprimante, comme les autres.
+- Firmware d'origine : type d'hôte *CrealityPrint* (déjà réglé dans les profils CFS-C), qui synchronise
+  les bobines du CFS. Firmware rooté (Moonraker / Fluidd) : type d'hôte *Octo/Klipper*.
+- Corrigé dans ces profils : le traitement par défaut des K1C (buses 0,4, 0,6 et 0,8 mm) et de la K1 SE
+  (0,4 mm), qui désignait un traitement inexistant.
+- README : WebKitGTK nécessaire à l'AppImage Linux (`webkit2gtk4.1` sous Fedora).
+
 ## [0.3.5-beta] - 2026-11-28
 
 ### Corrections

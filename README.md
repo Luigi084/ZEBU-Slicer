@@ -16,6 +16,8 @@ Pas besoin de compiler : l'installeur Windows (10 et 11, 64 bits) et l'AppImage 
   chmod +x ZEBU_Slicer_Linux_V<version>.AppImage
   ./ZEBU_Slicer_Linux_V<version>.AppImage
   ```
+  L'AppImage utilise la bibliothèque WebKitGTK du système : sous Fedora `sudo dnf install webkit2gtk4.1`,
+  sous Ubuntu / Debian `sudo apt install libwebkit2gtk-4.1-0`.
 
 Une fois installé, ZEBU signale lui-même les nouvelles versions au démarrage.
 
@@ -26,7 +28,8 @@ Historique des versions : [CHANGELOG.md](CHANGELOG.md).
 | Point | Ce qui est fait |
 |---|---|
 | **Presets par machine** | Un filament ou un process utilisateur n'est proposé que pour les imprimantes de sa liste `compatible_printers`. « Enregistrer sous » le rattache à l'imprimante courante. Option *Préférences → ZEBU Slicer*. |
-| **Pas de profils imposés** | Seuls `Custom` (modèles pour « Créer une imprimante ») et `OrcaFilamentLibrary` (parents des filaments) sont livrés (94 Mo → 6,6 Mo). Les presets système sont masqués des listes. L'assistant constructeurs est remplacé par « Créer une imprimante / un filament ». |
+| **Pas de profils imposés** | Seuls `Custom` (modèles pour « Créer une imprimante »), `OrcaFilamentLibrary` (parents des filaments) et la gamme **Creality K1** sont livrés (94 Mo → 8,9 Mo). Les presets système sont masqués des listes. L'assistant constructeurs est remplacé par « Créer une imprimante / un filament ». |
+| **Creality K1 et CFS** | K1, K1C, K1 Max et K1 SE (et leurs versions 2025), avec ou sans **CFS-C** pour le multicouleur : « Créer une imprimante » → *Creality* → le modèle (`_CFS-C` avec le CFS), puis ses traitements et filaments. Firmware d'origine : type d'hôte *CrealityPrint* (synchronisation des bobines du CFS). Firmware rooté (Moonraker) : type d'hôte *Octo/Klipper*, port 7125 ou 4408. |
 | **Import depuis OrcaSlicer** | *Fichier → Importer → Importer depuis OrcaSlicer…* (et au premier lancement). L'héritage des presets Orca est résolu à partir du dossier `system` d'Orca, puis les presets sont écrits complets, sans parent. Chaque filament ou process est rattaché à la machine choisie, avec une copie « Nom @Machine » par machine si besoin. |
 | **ZEBU Live** | Panneau sous la sélection d'imprimante (onglet Préparer) : caméra (snapshot Crowsnest), températures buse, plateau et chambre, état, progression, temps restant, couche. Il utilise l'hôte Moonraker de l'imprimante (bouton *Connexion* : `print_host`, clé API ou utilisateur et mot de passe). |
 | **Mises à jour** | Vérification au démarrage sur les GitHub Releases du dépôt `ZEBU_UPDATE_REPO`. Windows : téléchargement, contrôle SHA256, installeur silencieux dans le même dossier, redémarrage. Linux : remplacement de l'AppImage sur place. |

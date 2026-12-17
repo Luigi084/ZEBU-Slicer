@@ -38082,8 +38082,8 @@ msgstr "Bienvenue dans ZEBU Slicer"
 msgid "Language:"
 msgstr "Langue :"
 
-msgid "ZEBU Slicer ships without vendor profiles: your printers, filaments and processes are your own, and each filament or process belongs to one printer. Start by importing them from OrcaSlicer, or create a printer."
-msgstr "ZEBU Slicer est livré sans profils constructeurs : vos imprimantes, filaments et process sont les vôtres, et chaque filament ou process appartient à une imprimante. Commencez par les importer depuis OrcaSlicer, ou créez une imprimante."
+msgid "ZEBU Slicer ships with no vendor profiles but those of the Creality K1 series: your printers, filaments and processes are your own, and each filament or process belongs to one printer. Start by importing them from OrcaSlicer, or create a printer (from scratch, or from a Creality K1, with or without CFS)."
+msgstr "ZEBU Slicer n'est livré qu'avec les profils constructeurs de la gamme Creality K1 : vos imprimantes, filaments et traitements sont les vôtres, et chaque filament ou traitement appartient à une imprimante. Commencez par les importer depuis OrcaSlicer, ou créez une imprimante (de zéro, ou à partir d'une Creality K1, avec ou sans CFS)."
 
 msgid "Import from OrcaSlicer..."
 msgstr "Importer depuis OrcaSlicer..."
